@@ -96,3 +96,21 @@ sudo systemctl start tide-tracker.timer
 sudo systemctl status tide-tracker.timer
 sudo journalctl -u tide-tracker.service -f
 ```
+
+## Looking After the SD Card
+
+A failed SD card stops the tide tracker, and losing power while the card is being written to can damage it.
+
+- **Shut down before unplugging** when you can: run `sudo poweroff` and wait about 15 seconds.
+- **Use Raspberry Pi OS Lite.** The full desktop doesn't fit well in the Zero 2 W's memory, so it writes a lot to swap on the card.
+- **Use a "high endurance" card** from a known brand.
+
+`install.sh` also runs `scripts/harden-device.sh`, which keeps routine writes off the card:
+
+- **Logs are kept in RAM,** so they are lost on reboot. If the Pi reboots itself because it can't get back online, it first saves them to `/var/log/net-selfheal-last.log`.
+- **Swap is only used when memory is nearly full.**
+
+To keep all logs on the card while you debug a problem, run this on the Pi. Run it again without `PERSIST_LOGS=1` to go back.
+```bash
+sudo PERSIST_LOGS=1 bash scripts/harden-device.sh
+```

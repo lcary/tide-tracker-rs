@@ -18,7 +18,8 @@ A lean, memory-efficient tide tracking application for Raspberry Pi Zero 2 W wit
 ### Raspberry Pi (64-bit)
 - Any modern Raspberry Pi, but only tested for Zero 2 W currently
 - 500MB+ RAM recommended
-- Headless Linux (Raspberry Pi OS 64-Bit recommended)
+- Headless Linux (Raspberry Pi OS Lite 64-Bit recommended; the full desktop needs more memory and writes more to the SD card)
+- A 32 GB "high endurance" microSD card from a known brand (see [Looking After the SD Card](./docs/INSTALLATION.md#looking-after-the-sd-card))
 - SPI configuration
   - For hardware SPI: SPI **ENABLED** (`sudo raspi-config` → Interface Options → SPI → Enable → Reboot)
   - SSH should be enabled for remote access (`sudo raspi-config` → Interface Options → SSH → Enable)

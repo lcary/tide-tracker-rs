@@ -48,11 +48,11 @@ bash ./scripts/setup-tide-tracker.sh \
 # ---------------------------------------------------------------------
 # 4b. Reliability: stop the display going stale for weeks at a time
 # ---------------------------------------------------------------------
-# Wi-Fi power save wedges this board's brcmfmac chip after days-to-weeks, and
-# volatile logs meant those failures left no evidence. harden-device.sh fixes
-# both (plus the watchdog); net-selfheal recovers the link automatically
-# instead of waiting for someone to pull the power.
-echo "Applying device hardening (Wi-Fi power save, persistent logs, watchdog, self-heal)"
+# Wi-Fi power save wedges this board's brcmfmac chip after days-to-weeks.
+# harden-device.sh fixes that, cuts SD card writes and sets up the watchdog;
+# net-selfheal recovers the link automatically instead of waiting for someone to
+# pull the power.
+echo "Applying device hardening (Wi-Fi power save, SD card writes, watchdog, self-heal)"
 bash ./scripts/harden-device.sh
 
 # ---------------------------------------------------------------------
