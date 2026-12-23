@@ -4,7 +4,7 @@ set -euo pipefail
 # Hardening script for a Raspberry Pi Zero 2 W running the tide-tracker appliance.
 # Fixes the field-observed reliability issues:
 #   1. Wi-Fi silently dropping off the network after days-to-weeks (brcmfmac power save).
-#   2. Logs vanishing on reboot (journald Storage=volatile), losing evidence of failures.
+#   2. Constant small writes (logs, swap) wearing the SD card and risking damage when unplugged.
 #   3. The hardware watchdog running but not actually monitoring anything.
 #   4. time-sync.target being reached before the clock is actually correct.
 #   5. No automatic recovery when the link wedges anyway (installs net-selfheal).
@@ -70,43 +70,62 @@ else
 fi
 
 ### ──────────────────────────
-### 2. Make logs persistent
+### 2. Write to the SD card less
 ### ──────────────────────────
-# journald is currently Storage=volatile, so every log is lost on reboot and
-# intermittent failures leave no evidence to debug after the fact.
-echo "Making journald logs persistent..."
+# These devices get unplugged without a shutdown, and an SD card can be damaged
+# if the power goes while it is writing. So keep routine writes off the card.
 
-JOURNALD_CONF="/etc/systemd/journald.conf"
-if grep -qE '^[[:space:]]*#?[[:space:]]*Storage[[:space:]]*=' "$JOURNALD_CONF"; then
-    # Replace whatever Storage= line is there (active or commented out).
-    sed -i -E 's/^[[:space:]]*#?[[:space:]]*Storage[[:space:]]*=.*/Storage=persistent/' "$JOURNALD_CONF"
-elif grep -qE '^\[Journal\]' "$JOURNALD_CONF"; then
-    sed -i '/^\[Journal\]/a Storage=persistent' "$JOURNALD_CONF"
+# Logs: keep them in RAM, and let save-logs copy them to /var/log/tide-tracker
+# every hour, right after an error and at shutdown. That is a few small writes a
+# day, and pulling the plug loses an hour of ordinary messages at most.
+# While debugging, write every line to the card as it happens with:
+#   sudo PERSIST_LOGS=1 bash scripts/harden-device.sh
+JOURNALD_DROPIN="/etc/systemd/journald.conf.d/99-tide-tracker.conf"
+mkdir -p "$(dirname "$JOURNALD_DROPIN")"
+if [[ "${PERSIST_LOGS:-0}" == "1" ]]; then
+    LOG_STORAGE="persistent"
+    mkdir -p /var/log/journal
 else
-    printf '\n[Journal]\nStorage=persistent\n' >>"$JOURNALD_CONF"
+    LOG_STORAGE="volatile"
 fi
-echo "  Set Storage=persistent in $JOURNALD_CONF"
-
-# Cap disk usage so persistent logs can't fill the SD card.
-JOURNALD_DROPIN_DIR="/etc/systemd/journald.conf.d"
-JOURNALD_DROPIN="$JOURNALD_DROPIN_DIR/99-tide-tracker.conf"
-mkdir -p "$JOURNALD_DROPIN_DIR"
-cat <<'EOF' >"$JOURNALD_DROPIN"
+echo "Setting log storage to $LOG_STORAGE..."
+# A drop-in overrides Storage= in /etc/systemd/journald.conf, including the
+# "persistent" that earlier versions of this script wrote there. The caps only
+# apply to logs on the card.
+cat <<EOF >"$JOURNALD_DROPIN"
 [Journal]
+Storage=$LOG_STORAGE
 SystemMaxUse=50M
 SystemMaxFileSize=10M
 EOF
-echo "  Wrote $JOURNALD_DROPIN (SystemMaxUse=50M, SystemMaxFileSize=10M)"
-
-mkdir -p /var/log/journal
+echo "  Wrote $JOURNALD_DROPIN"
 systemctl restart systemd-journald || true
-# Restarting journald alone leaves /var/log/journal empty: the existing runtime
-# logs in /run must be flushed to disk before persistence is actually in effect.
-journalctl --flush || true
+if [[ "$LOG_STORAGE" == "persistent" ]]; then
+    # Restarting journald alone leaves /var/log/journal empty: the existing
+    # runtime logs in /run must be flushed before persistence is in effect.
+    journalctl --flush || true
+    systemctl disable --now save-logs.service || true
+else
+    install -Dm755 "$SCRIPT_DIR/save-logs.sh" /usr/local/bin/save-logs.sh
+    install -Dm644 "$SCRIPT_DIR/systemd/save-logs.service" /etc/systemd/system/save-logs.service
+    systemctl daemon-reload || true
+    systemctl enable save-logs.service || true
+    systemctl restart save-logs.service || true
+    echo "  Logs are saved to /var/log/tide-tracker hourly, after errors and at shutdown."
+fi
 
-echo "  Verification (persistent journal directory):"
-ls -1 /var/log/journal || true
-journalctl --disk-usage || true
+# Swap: Linux moves idle memory to the swap file even when RAM is available.
+# On a Zero 2 W running the full desktop, that was about 40 of the 44 MB written
+# in the first 30 seconds after boot. A swappiness of 1 saves swap for when
+# memory is nearly full. Swap in compressed RAM (zram) never touches the card,
+# so leave that alone.
+SWAPPINESS_CONF="/etc/sysctl.d/99-tide-tracker.conf"
+if grep -q zram /proc/swaps; then
+    echo "  Swap is in compressed RAM; leaving swappiness alone."
+else
+    echo "vm.swappiness = 1" >"$SWAPPINESS_CONF"
+    sysctl -p "$SWAPPINESS_CONF" || true
+fi
 
 ### ──────────────────────────
 ### 3. Make the hardware watchdog actually guard something
@@ -217,11 +236,11 @@ systemctl is-active net-selfheal.timer || true
 echo ""
 echo "✅ Hardening complete:"
 echo "  1. Wi-Fi power save disabled ($NM_POWERSAVE_CONF, plus runtime nmcli apply)."
-echo "  2. journald set to persistent storage with 50M/10M caps ($JOURNALD_DROPIN)."
+echo "  2. SD card writes reduced (logs: $LOG_STORAGE; swap file only as a last resort)."
 echo "  3. watchdog.conf now monitors /dev/watchdog with a 15s timeout / 5s interval."
 echo "  4. systemd-time-wait-sync enabled with a 90s cap, so time-sync.target"
 echo "     really means the clock is correct (it was reached instantly before)."
 echo "  5. net-selfheal timer installed (escalating Wi-Fi recovery)."
 echo "     Watch it with: journalctl -u net-selfheal -f"
 echo ""
-echo "Note: Wi-Fi power save and journald persistence fully take effect after the next reboot."
+echo "Note: Wi-Fi power save fully takes effect after the next reboot."

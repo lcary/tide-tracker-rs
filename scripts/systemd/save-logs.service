@@ -1,0 +1,13 @@
+[Unit]
+Description=Save logs from RAM to the SD card hourly, after errors and at shutdown
+After=systemd-journald.service
+RequiresMountsFor=/var/log
+
+[Service]
+ExecStart=/usr/local/bin/save-logs.sh --watch
+ExecStop=/usr/local/bin/save-logs.sh
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
