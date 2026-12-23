@@ -76,8 +76,8 @@ fi
 # if the power goes while it is writing. So keep routine writes off the card.
 
 # Logs: keep them in RAM, and let save-logs copy them to /var/log/tide-tracker
-# every hour and at shutdown. That is a few small writes a day, and pulling the
-# plug loses an hour of logs at most.
+# every hour, right after an error and at shutdown. That is a few small writes a
+# day, and pulling the plug loses an hour of ordinary messages at most.
 # While debugging, write every line to the card as it happens with:
 #   sudo PERSIST_LOGS=1 bash scripts/harden-device.sh
 JOURNALD_DROPIN="/etc/systemd/journald.conf.d/99-tide-tracker.conf"
@@ -109,8 +109,9 @@ else
     install -Dm755 "$SCRIPT_DIR/save-logs.sh" /usr/local/bin/save-logs.sh
     install -Dm644 "$SCRIPT_DIR/systemd/save-logs.service" /etc/systemd/system/save-logs.service
     systemctl daemon-reload || true
-    systemctl enable --now save-logs.service || true
-    echo "  Logs are saved to /var/log/tide-tracker every hour and at shutdown."
+    systemctl enable save-logs.service || true
+    systemctl restart save-logs.service || true
+    echo "  Logs are saved to /var/log/tide-tracker hourly, after errors and at shutdown."
 fi
 
 # Swap: Linux moves idle memory to the swap file even when RAM is available.

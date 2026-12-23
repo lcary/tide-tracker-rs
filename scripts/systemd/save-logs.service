@@ -1,13 +1,13 @@
 [Unit]
-Description=Save logs from RAM to the SD card every hour and at shutdown
+Description=Save logs from RAM to the SD card hourly, after errors and at shutdown
 After=systemd-journald.service
 RequiresMountsFor=/var/log
 
 [Service]
-# The first save comes 5 minutes after boot, so a Pi that keeps failing soon
-# after it starts still leaves some logs behind.
-ExecStart=/bin/sh -c 'sleep 300; while :; do /usr/local/bin/save-logs.sh; sleep 3600; done'
+ExecStart=/usr/local/bin/save-logs.sh --watch
 ExecStop=/usr/local/bin/save-logs.sh
+Restart=always
+RestartSec=10
 
 [Install]
 WantedBy=multi-user.target
