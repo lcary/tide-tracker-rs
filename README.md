@@ -11,7 +11,7 @@ A lean, memory-efficient tide tracking application for Raspberry Pi Zero 2 W wit
 - **ASCII development mode** for testing on macOS/Linux without hardware
 - **Robust caching** with 30-minute TTL to minimize network requests
 - **Systemd integration** for reliable scheduled updates
-- **WiFi Connect integration** for easy WiFi setup via captive portal
+- **Optional WiFi Connect hotspot** for WiFi setup via captive portal (off by default)
 
 ## Hardware Requirements
 
@@ -73,7 +73,7 @@ src/
     └── data_tests.rs # Unit tests
 
 scripts/
-├── wifi-setup.sh         # WiFi Connect installation script
+├── wifi-setup.sh         # Optional WiFi Connect hotspot installer (off by default)
 ├── wifi-update.sh        # WiFi Connect update script
 ├── wifi-connect-loop.sh  # Connectivity monitoring script
 └── systemd/

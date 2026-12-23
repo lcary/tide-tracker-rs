@@ -6,6 +6,9 @@ REPO_URL="https://github.com/lcary/tide-tracker-rs.git"
 INSTALL_DIR="${INSTALL_DIR:-$HOME/tide-tracker-rs}"
 CFG_FILE="${INSTALL_DIR}/tide-config.toml"
 BIN_PATH="${INSTALL_DIR}/tide-tracker"
+# Set to 1 to install the "TideTracker-Setup" Wi-Fi hotspot. Off by default
+# until it has been tested much more; use normal Raspberry Pi OS Wi-Fi setup.
+INSTALL_WIFI_HOTSPOT="${INSTALL_WIFI_HOTSPOT:-0}"
 
 # ---------------------------------------------------------------------
 # 1. Clone or update repo (depth=1 keeps it light for curl|sh install)
@@ -21,15 +24,17 @@ fi
 cd "$INSTALL_DIR"
 
 # ---------------------------------------------------------------------
-# 2. Wi-Fi provisioning (needs root)
+# 2. Re-run as root; optional Wi-Fi setup hotspot
 # ---------------------------------------------------------------------
 if [[ $EUID -ne 0 ]]; then
-  echo "Re-running Wi-Fi setup with sudo"
-  exec sudo --preserve-env=INSTALL_DIR,CFG_FILE,BIN_PATH "$0" "$@"
+  echo "Re-running installer with sudo"
+  exec sudo --preserve-env=INSTALL_DIR,CFG_FILE,BIN_PATH,INSTALL_WIFI_HOTSPOT "$0" "$@"
 fi
 
-echo "Running Wi-Fi provisioning script"
-bash ./scripts/wifi-setup.sh
+if [[ "$INSTALL_WIFI_HOTSPOT" == "1" ]]; then
+  echo "Installing the optional Wi-Fi setup hotspot"
+  bash ./scripts/wifi-setup.sh
+fi
 
 # ---------------------------------------------------------------------
 # 3. Fetch or build the binary

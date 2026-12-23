@@ -2,13 +2,17 @@
 
 Detailed installation steps are listed below.
 
-## WiFi Connect Integration
+## WiFi Connect Integration (optional, off by default)
 
-WiFi Connect provides a captive portal for easy WiFi setup on headless devices. When no internet connection is detected, it automatically creates a "TideTracker-Setup" hotspot (password: "pi-tides") for configuration.
+The setup hotspot is experimental: it has not worked reliably for users and needs much more testing on real devices before it is enabled again. Until then, `install.sh` does not install it. Set up WiFi with Raspberry Pi Imager before first boot, or on the Pi with `sudo nmcli --ask device wifi connect "<network name>"`.
+
+If you opt in, WiFi Connect provides a captive portal for WiFi setup on headless devices. When no internet connection is detected at startup, it automatically creates a "TideTracker-Setup" hotspot (password: "pi-tides") for configuration.
 
 ### Installation
 ```bash
 sudo ./scripts/wifi-setup.sh
+# or, as part of the full install:
+INSTALL_WIFI_HOTSPOT=1 ./install.sh
 ```
 
 ### Usage
@@ -16,6 +20,14 @@ sudo ./scripts/wifi-setup.sh
 - **Manual**: `sudo systemctl start wifi-connect.service`
 - **Monitor**: `journalctl -u wifi-connect.service -f`
 - **Update**: `sudo ./scripts/wifi-update.sh` (updates connectivity script only)
+
+### Disable
+
+If an earlier install enabled the hotspot, turn it off with:
+
+```bash
+sudo systemctl disable --now wifi-connect.service
+```
 
 ### Troubleshooting
 ```bash
