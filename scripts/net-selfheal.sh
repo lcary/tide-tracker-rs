@@ -119,9 +119,6 @@ rung_reload_driver() {
 # something broader than Wi-Fi may be wrong and a full reboot is warranted.
 rung_reboot() {
     echo "  -> !!! all gentler recovery attempts failed; rebooting as a last resort !!!"
-    # Logs live in RAM (see harden-device.sh), so save this boot's before they
-    # are lost. One file, overwritten each time, so it can't fill the card.
-    journalctl -b -n 5000 --no-pager >/var/log/net-selfheal-last.log || true
     systemctl reboot
 }
 

@@ -75,9 +75,10 @@ fi
 # These devices get unplugged without a shutdown, and an SD card can be damaged
 # if the power goes while it is writing. So keep routine writes off the card.
 
-# Logs: keep them in RAM. net-selfheal saves a copy to /var/log before it
-# reboots the Pi, so an outage it couldn't fix still leaves evidence.
-# While debugging, keep all logs on the card with:
+# Logs: keep them in RAM, and let save-logs copy them to /var/log/tide-tracker
+# every hour and at shutdown. That is a few small writes a day, and pulling the
+# plug loses an hour of logs at most.
+# While debugging, write every line to the card as it happens with:
 #   sudo PERSIST_LOGS=1 bash scripts/harden-device.sh
 JOURNALD_DROPIN="/etc/systemd/journald.conf.d/99-tide-tracker.conf"
 mkdir -p "$(dirname "$JOURNALD_DROPIN")"
@@ -103,6 +104,13 @@ if [[ "$LOG_STORAGE" == "persistent" ]]; then
     # Restarting journald alone leaves /var/log/journal empty: the existing
     # runtime logs in /run must be flushed before persistence is in effect.
     journalctl --flush || true
+    systemctl disable --now save-logs.service || true
+else
+    install -Dm755 "$SCRIPT_DIR/save-logs.sh" /usr/local/bin/save-logs.sh
+    install -Dm644 "$SCRIPT_DIR/systemd/save-logs.service" /etc/systemd/system/save-logs.service
+    systemctl daemon-reload || true
+    systemctl enable --now save-logs.service || true
+    echo "  Logs are saved to /var/log/tide-tracker every hour and at shutdown."
 fi
 
 # Swap: Linux moves idle memory to the swap file even when RAM is available.

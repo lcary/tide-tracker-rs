@@ -107,10 +107,10 @@ A failed SD card stops the tide tracker, and losing power while the card is bein
 
 `install.sh` also runs `scripts/harden-device.sh`, which keeps routine writes off the card:
 
-- **Logs are kept in RAM,** so they are lost on reboot. If the Pi reboots itself because it can't get back online, it first saves them to `/var/log/net-selfheal-last.log`.
+- **Logs are kept in RAM and saved to the card in batches:** 5 minutes after boot, then every hour, and at every shutdown or reboot. They are in `/var/log/tide-tracker`, one file per day, for 30 days. If someone pulls the plug, up to an hour of logs is lost.
 - **Swap is only used when memory is nearly full.**
 
-To keep all logs on the card while you debug a problem, run this on the Pi. Run it again without `PERSIST_LOGS=1` to go back.
+To write every log line to the card as it happens while you debug a problem, run this on the Pi. Run it again without `PERSIST_LOGS=1` to go back.
 ```bash
 sudo PERSIST_LOGS=1 bash scripts/harden-device.sh
 ```
